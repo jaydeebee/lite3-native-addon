@@ -12,7 +12,7 @@ describe('version', () => {
 describe('lite3Version', () => {
   it('returns lite3 library version with git hash', () => {
     expect(typeof lite3Version()).toBe('string');
-    // Format: "1.0.0-<hash>" or "1.0.0-<hash>-dirty"
+    // Format: "1.1.0-<hash>" or "1.1.0-<hash>-dirty"
     expect(lite3Version()).toMatch(/^\d+\.\d+\.\d+-[a-f0-9]+(-dirty)?$/);
   });
 });
