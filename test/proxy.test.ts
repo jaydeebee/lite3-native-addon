@@ -241,4 +241,28 @@ describe('proxy functions', () => {
       expect(threeValue).toBe(3);
     });
   });
+
+  describe('long keys', () => {
+    it.each([255, 256, 300, 5000])('finds a %i-character key', (length) => {
+      const key = 'k'.repeat(length);
+      const obj = encode({ [key]: 'found' });
+      expect(hasKey(obj, 0, key)).toBe(true);
+      expect(getType(obj, 0, key)).toBe('string');
+      expect(getValue(obj, 0, key)).toBe('found');
+
+      const parent = encode({ [key]: { inner: 1 } });
+      expect(getValue(parent, getChildOffset(parent, 0, key), 'inner')).toBe(1);
+    });
+
+    it('finds a multi-byte key longer than 255 bytes', () => {
+      const key = '中'.repeat(100);
+      expect(getValue(encode({ [key]: 1 }), 0, key)).toBe(1);
+    });
+
+    it('does not match a shorter key that is a prefix', () => {
+      const obj = encode({ ['k'.repeat(255)]: 'wrong' });
+      expect(hasKey(obj, 0, 'k'.repeat(300))).toBe(false);
+      expect(getValue(obj, 0, 'k'.repeat(300))).toBeUndefined();
+    });
+  });
 });

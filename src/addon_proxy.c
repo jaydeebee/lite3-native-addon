@@ -8,12 +8,14 @@
 #include <node_api.h>
 #include <lite3-napi.h>
 #include <lite3_context_api.h>
+#include <stdlib.h>
 #include <string.h>
 
-// Helper: extract buffer, offset, and key from arguments
+// Helper: extract buffer, offset, and key from arguments.
+// On success *key is allocated to fit and must be freed by the caller.
 static napi_status
 extract_args_obj(napi_env env, napi_callback_info info,
-                 void **buffer, size_t *buffer_len, int64_t *offset, char *key, size_t key_size) {
+                 void **buffer, size_t *buffer_len, int64_t *offset, char **key) {
     size_t argc = 3;
     napi_value argv[3];
     napi_status status;
@@ -39,9 +41,22 @@ extract_args_obj(napi_env env, napi_callback_info info,
     status = napi_get_value_int64(env, argv[1], offset);
     if (status != napi_ok) return status;
 
-    status = napi_get_value_string_utf8(env, argv[2], key, key_size, NULL);
+    size_t key_len;
+    status = napi_get_value_string_utf8(env, argv[2], NULL, 0, &key_len);
     if (status != napi_ok) return status;
 
+    char *key_str = malloc(key_len + 1);
+    if (!key_str) {
+        napi_throw_error(env, NULL, "Memory allocation failure");
+        return napi_generic_failure;
+    }
+    status = napi_get_value_string_utf8(env, argv[2], key_str, key_len + 1, NULL);
+    if (status != napi_ok) {
+        free(key_str);
+        return status;
+    }
+
+    *key = key_str;
     return napi_ok;
 }
 
@@ -138,20 +153,22 @@ napi_value proxy_get_type(napi_env env, napi_callback_info info) {
     void *buffer;
     size_t buffer_len;
     int64_t offset;
-    char key[256];
+    char *key;
 
-    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, key, sizeof(key)) != napi_ok) {
+    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, &key) != napi_ok) {
         return NULL;
     }
 
     lite3_ctx *ctx = lite3_ctx_create_from_buf(buffer, buffer_len);
     if (!ctx) {
+        free(key);
         napi_throw_error(env, NULL, "Failed to create Lite3 context");
         return NULL;
     }
 
     enum lite3_type type = lite3_ctx_get_type(ctx, (size_t)offset, key);
     lite3_ctx_destroy(ctx);
+    free(key);
 
     napi_value result;
     if (type_to_string(env, type, &result) != napi_ok) {
@@ -199,14 +216,15 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
     void *buffer;
     size_t buffer_len;
     int64_t offset;
-    char key[256];
+    char *key;
 
-    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, key, sizeof(key)) != napi_ok) {
+    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, &key) != napi_ok) {
         return NULL;
     }
 
     lite3_ctx *ctx = lite3_ctx_create_from_buf(buffer, buffer_len);
     if (!ctx) {
+        free(key);
         napi_throw_error(env, NULL, "Failed to create Lite3 context");
         return NULL;
     }
@@ -219,6 +237,7 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
             lite3_str str;
             if (lite3_ctx_get_str(ctx, (size_t)offset, key, &str) != 0) {
                 lite3_ctx_destroy(ctx);
+                free(key);
                 napi_throw_error(env, NULL, "Failed to get string value");
                 return NULL;
             }
@@ -229,6 +248,7 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
             int64_t val;
             if (lite3_ctx_get_i64(ctx, (size_t)offset, key, &val) != 0) {
                 lite3_ctx_destroy(ctx);
+                free(key);
                 napi_throw_error(env, NULL, "Failed to get integer value");
                 return NULL;
             }
@@ -239,6 +259,7 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
             double val;
             if (lite3_ctx_get_f64(ctx, (size_t)offset, key, &val) != 0) {
                 lite3_ctx_destroy(ctx);
+                free(key);
                 napi_throw_error(env, NULL, "Failed to get double value");
                 return NULL;
             }
@@ -249,6 +270,7 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
             bool val;
             if (lite3_ctx_get_bool(ctx, (size_t)offset, key, &val) != 0) {
                 lite3_ctx_destroy(ctx);
+                free(key);
                 napi_throw_error(env, NULL, "Failed to get boolean value");
                 return NULL;
             }
@@ -269,6 +291,7 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
                 : lite3_ctx_get_arr(ctx, (size_t)offset, key, &child_offset);
             if (rc != 0) {
                 lite3_ctx_destroy(ctx);
+                free(key);
                 napi_throw_error(env, NULL, "Failed to get child offset");
                 return NULL;
             }
@@ -282,6 +305,7 @@ napi_value proxy_get_value(napi_env env, napi_callback_info info) {
     }
 
     lite3_ctx_destroy(ctx);
+    free(key);
     return result;
 }
 
@@ -385,14 +409,15 @@ napi_value proxy_get_child_offset(napi_env env, napi_callback_info info) {
     void *buffer;
     size_t buffer_len;
     int64_t offset;
-    char key[256];
+    char *key;
 
-    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, key, sizeof(key)) != napi_ok) {
+    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, &key) != napi_ok) {
         return NULL;
     }
 
     lite3_ctx *ctx = lite3_ctx_create_from_buf(buffer, buffer_len);
     if (!ctx) {
+        free(key);
         napi_throw_error(env, NULL, "Failed to create Lite3 context");
         return NULL;
     }
@@ -407,11 +432,13 @@ napi_value proxy_get_child_offset(napi_env env, napi_callback_info info) {
         rc = lite3_ctx_get_arr(ctx, (size_t)offset, key, &child_offset);
     } else {
         lite3_ctx_destroy(ctx);
+        free(key);
         napi_throw_error(env, NULL, "Property is not an object or array");
         return NULL;
     }
 
     lite3_ctx_destroy(ctx);
+    free(key);
 
     if (rc != 0) {
         napi_throw_error(env, NULL, "Failed to get child offset");
@@ -561,20 +588,22 @@ napi_value proxy_has_key(napi_env env, napi_callback_info info) {
     void *buffer;
     size_t buffer_len;
     int64_t offset;
-    char key[256];
+    char *key;
 
-    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, key, sizeof(key)) != napi_ok) {
+    if (extract_args_obj(env, info, &buffer, &buffer_len, &offset, &key) != napi_ok) {
         return NULL;
     }
 
     lite3_ctx *ctx = lite3_ctx_create_from_buf(buffer, buffer_len);
     if (!ctx) {
+        free(key);
         napi_throw_error(env, NULL, "Failed to create Lite3 context");
         return NULL;
     }
 
     enum lite3_type type = lite3_ctx_get_type(ctx, (size_t)offset, key);
     lite3_ctx_destroy(ctx);
+    free(key);
 
     bool exists = (type != LITE3_TYPE_INVALID);
 
