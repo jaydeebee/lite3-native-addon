@@ -33,7 +33,7 @@ It follows [semantic versioning](https://semver.org) for its own JavaScript API,
 import { version, lite3Version } from '@jaydeebee/lite3-native-addon';
 
 console.log(version());      // This package, e.g. '1.0.0'
-console.log(lite3Version()); // Bundled lite3 and its commit, e.g. '1.1.0-1934c2a'
+console.log(lite3Version()); // Bundled lite3, e.g. '1.1.0-1934c2a' (no commit if compiled on install)
 ```
 
 ## Usage

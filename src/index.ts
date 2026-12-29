@@ -39,7 +39,7 @@ export type Lite3TypeString =
  * lite3 native addon interface.
  */
 export interface Lite3Addon {
-  /** Returns the lite3 library version string (e.g., "1.1.0-1934c2a") */
+  /** Returns the lite3 library version string (e.g., "1.1.0-1934c2a", or "1.1.0" if compiled on install) */
   lite3Version(): string;
 
   /**
