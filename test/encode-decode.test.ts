@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { encode, decode, version, lite3Version } from '../src/index';
+import { encode, decode, getKeys, version, lite3Version } from '../src/index';
 
 describe('version', () => {
   it('returns a semver-like version string', () => {
@@ -12,7 +12,7 @@ describe('version', () => {
 describe('lite3Version', () => {
   it('returns lite3 library version with git hash', () => {
     expect(typeof lite3Version()).toBe('string');
-    // Format: "1.0.0-<hash>" or "1.0.0-<hash>-dirty"
+    // Format: "1.1.0-<hash>" or "1.1.0-<hash>-dirty"
     expect(lite3Version()).toMatch(/^\d+\.\d+\.\d+-[a-f0-9]+(-dirty)?$/);
   });
 });
@@ -149,5 +149,30 @@ describe('root-level arrays', () => {
   it('handles arrays with unicode', () => {
     const arr = ['🎉', '中文', 'hello 世界'];
     expect(decode(encode(arr))).toEqual(arr);
+  });
+});
+
+describe('corrupt buffers', () => {
+  // Points one entry of the root node past the end of the buffer.
+  // Entry offsets are u32s starting at byte 36 of the node (kv_ofs in lite3.c).
+  function corruptEntry(buf: Buffer, entry: number): Buffer {
+    const corrupt = Buffer.from(buf);
+    corrupt.writeUInt32LE(0x7fffff00, 36 + entry * 4);
+    return corrupt;
+  }
+
+  it.each([0, 1, 2])('throws instead of dropping keys (entry %i)', (entry) => {
+    const buf = corruptEntry(encode({ a: 1, b: 2, c: 3 }), entry);
+    expect(() => decode(buf)).toThrow('invalid Lite3 buffer');
+  });
+
+  it.each([0, 1, 2])('throws instead of dropping array elements (entry %i)', (entry) => {
+    const buf = corruptEntry(encode([1, 2, 3]), entry);
+    expect(() => decode(buf)).toThrow('invalid Lite3 buffer');
+  });
+
+  it.each([0, 1, 2])('getKeys throws instead of dropping keys (entry %i)', (entry) => {
+    const buf = corruptEntry(encode({ a: 1, b: 2, c: 3 }), entry);
+    expect(() => getKeys(buf, 0)).toThrow('invalid Lite3 buffer');
   });
 });

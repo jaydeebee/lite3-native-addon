@@ -8,7 +8,6 @@ This project is:
 
 - **Unofficial** - Built independently of the lite3 project, with no affiliation to the original authors
 - **A learning exercise** - Created primarily to explore Node.js native addon development
-- **Not production-ready** - Use at your own risk
 - **Potentially inefficient** - The JavaScript/N-API bridge may negate some of the performance benefits that lite3 offers in native contexts
 
 ## Installation
@@ -23,6 +22,19 @@ Prebuilt binaries are available for:
 - macOS arm64
 
 Other platforms will fall back to source compilation (requires a C compiler and Python).
+
+## Versioning
+
+This package bundles **lite3 1.1.0**.
+
+It follows [semantic versioning](https://semver.org) for its own JavaScript API, so its version number is independent of lite3's. To check both at runtime:
+
+```javascript
+import { version, lite3Version } from '@jaydeebee/lite3-native-addon';
+
+console.log(version());      // This package, e.g. '1.0.0'
+console.log(lite3Version()); // Bundled lite3 and its commit, e.g. '1.1.0-1934c2a'
+```
 
 ## Usage
 
@@ -40,6 +52,8 @@ const obj = decode(buffer);
 console.log(obj); // { hello: 'world', count: 42 }
 console.log(version()); // Addon version
 ```
+
+`decode()` throws if lite3 cannot read the buffer. lite3 buffers carry no checksum, so corruption that still leaves a readable buffer is not detected.
 
 ### Lazy Proxy Access (Lite3Buffer)
 
