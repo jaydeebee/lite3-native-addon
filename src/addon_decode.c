@@ -33,7 +33,8 @@ lite3_napi_decode_value(napi_env env, lite3_ctx *ctx, size_t offset, enum lite3_
             // Walk through each property:
             size_t prop_offset;
             lite3_str prop_key;
-            while (lite3_ctx_iter_next(ctx, &source_iter, &prop_key, &prop_offset) == LITE3_ITER_ITEM) {
+            int rc;
+            while ((rc = lite3_ctx_iter_next(ctx, &source_iter, &prop_key, &prop_offset)) == LITE3_ITER_ITEM) {
                 // Setup to decode the property value:
                 enum lite3_type prop_type = lite3_ctx_get_type(ctx, offset, prop_key.ptr);
                 size_t child_offset = prop_type == LITE3_TYPE_OBJECT || prop_type == LITE3_TYPE_ARRAY ? prop_offset : offset;
@@ -47,6 +48,11 @@ lite3_napi_decode_value(napi_env env, lite3_ctx *ctx, size_t offset, enum lite3_
                 napi_value key_str;
                 NAPI_CALL(env, NULL, napi_create_string_utf8(env, prop_key.ptr, strlen(prop_key.ptr), &key_str), napi_generic_failure);
                 NAPI_CALL(env, NULL, napi_set_property(env, dest_value, key_str, prop_value), napi_generic_failure);
+            }
+            // Anything but a clean end means the buffer is unreadable from here:
+            if (rc != LITE3_ITER_DONE) {
+                napi_throw_error(env, NULL, "Failed to read object: invalid Lite3 buffer");
+                return napi_generic_failure;
             }
             *result = dest_value;
             break;
@@ -70,16 +76,17 @@ lite3_napi_decode_value(napi_env env, lite3_ctx *ctx, size_t offset, enum lite3_
 
             uint32_t i = 0;
             size_t elem_offset;
-            for (
-                int rc = lite3_ctx_iter_next(ctx, &arr_iter, NULL, &elem_offset);
-                rc == LITE3_ITER_ITEM;
-                rc = lite3_ctx_iter_next(ctx, &arr_iter, NULL, &elem_offset)
-            ) {
+            int rc;
+            while ((rc = lite3_ctx_iter_next(ctx, &arr_iter, NULL, &elem_offset)) == LITE3_ITER_ITEM) {
                 napi_value elem_value;
                 enum lite3_type elem_type = lite3_ctx_arr_get_type(ctx, offset, i);
                 NAPI_CALL(env, NULL, lite3_napi_decode_value(env, ctx, offset, elem_type, NULL, i, &elem_value), napi_generic_failure);
                 NAPI_CALL(env, NULL, napi_set_element(env, arr, i, elem_value), napi_generic_failure);
                 i++;
+            }
+            if (rc != LITE3_ITER_DONE) {
+                napi_throw_error(env, NULL, "Failed to read array: invalid Lite3 buffer");
+                return napi_generic_failure;
             }
 
             *result = arr;

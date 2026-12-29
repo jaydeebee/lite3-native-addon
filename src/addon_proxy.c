@@ -503,7 +503,8 @@ napi_value proxy_get_keys(napi_env env, napi_callback_info info) {
     uint32_t i = 0;
     lite3_str key;
     size_t val_ofs;
-    while (lite3_ctx_iter_next(ctx, &iter, &key, &val_ofs) == LITE3_ITER_ITEM) {
+    int rc;
+    while ((rc = lite3_ctx_iter_next(ctx, &iter, &key, &val_ofs)) == LITE3_ITER_ITEM) {
         napi_value key_str;
         // Use strlen() as lite3_str.len may include extra data beyond the null terminator
         NAPI_CALL(env, ctx, napi_create_string_utf8(env, key.ptr, strlen(key.ptr), &key_str), NULL);
@@ -512,6 +513,10 @@ napi_value proxy_get_keys(napi_env env, napi_callback_info info) {
     }
 
     lite3_ctx_destroy(ctx);
+    if (rc != LITE3_ITER_DONE) {
+        napi_throw_error(env, NULL, "Failed to read keys: invalid Lite3 buffer");
+        return NULL;
+    }
     return result;
 }
 
