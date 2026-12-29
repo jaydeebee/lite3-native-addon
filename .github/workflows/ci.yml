@@ -60,3 +60,6 @@ jobs:
             const buf = encode({ test: true });
             console.log('roundtrip:', decode(buf));
           "
+
+      - name: Test installing the package
+        run: pnpm test:install

@@ -20,6 +20,8 @@
     "deps/lite3/include",
     "deps/lite3/lib",
     "deps/lite3/LICENSE",
+    "deps/lite3/lite3.pc",
+    "scripts/lite3-version.js",
     "include",
     "binding.gyp"
   ],
@@ -33,11 +35,13 @@
     "build:native:debug": "node-gyp rebuild --debug",
     "build:ts": "tsup",
     "build": "pnpm build:native && pnpm build:ts",
-    "install": "prebuild-install || node-gyp rebuild",
+    "install": "prebuild-install --runtime napi || node-gyp rebuild",
+    "prepack": "node scripts/name-prebuilds.js",
     "prebuild": "prebuild --strip --runtime napi --target 9",
     "clean": "node-gyp clean && rm -rf dist prebuilds",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:install": "scripts/test-install.sh",
     "release:dry-run": "semantic-release --dry-run"
   },
   "keywords": [
